@@ -51,33 +51,68 @@ library(tidyverse)
 
 ## To prevent R from creating an Rplots.pdf file when this script is executed non-interactively.
 options(device = function(...) {
-grDevices::pdf(NULL)
+      grDevices::pdf(NULL)
 })
 
 ## Paths and directories
 # Sourcing the helper functions from the tools directory
 tryCatch(
-suppressWarnings(source(file.path("tools", "helper.R"), local = .GlobalEnv)),
-error = function(first.error) {
-source(
-      file.path("..", "..", "tools", "helper.R"),
-      local = .GlobalEnv
-)
-}
+      suppressWarnings(source(file.path("tools", "helper.R"), local = .GlobalEnv)),
+      error = function(first.error) {
+            source(
+                  file.path("..", "..", "tools", "helper.R"),
+                  local = .GlobalEnv
+            )
+      }
 )
 
 # Setting up the base directory for executing this code
 base.dir <- get.base.dir(
-cur.dir = getwd(),
-sec.dir = "Chapter 5/Sec 5.3/"
+      cur.dir = getwd(),
+      sec.dir = "Chapter 5/Sec 5.3/"
 )
 
 prog.in <- file.path(base.dir, "cpz_ppz_functions.r")
 out.dir <- file.path(base.dir, "Results")
 dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
+############################################################################################################
 
+############################################################################################################
+## Input files #############################################################################################
+source(prog.in)
+############################################################################################################
 
-## Data Frames for Saving Results
+############################################################################################################
+## Specify all input parameters below: #####################################################################
+
+# Specify design parameters of the base-case design
+n1 <- 85 # stage-1 sample size
+n2 <- 170 # cumulative sample size over both stages
+alpha <- 0.025 # 0ne sided type-1 error of base-case design
+z.alpha <- 1.96859564 # group sequential critical boundary at final analysis (in some other modules this is c2)
+ce <- 2.96258805 # early efficacy boundary
+cf <- -1 # non binding futility boundary
+
+# Specify adaptation parameters
+k <- 2 # multiplier for SSR
+cpmin <-ppmin <- 0.8 # minimum conditional (or predictive) power demanded by sponsor in order to invoke SSR (PPR)
+cpmax <- ppmax <- 0.9 # maximum desired conditional (or predictive) power
+
+# Specify simulation parameters
+n.sim <- 1000 # 100000 # Change to 1000 for initial explorations
+delta.true <-10 # delta used for simulation to obtain zone wise operating characteristics
+delta.min <-7 # smallest clinically meaningful delta for determining promising zone for CPZ design
+sigma <- 20 # standard deviation of patient level response
+
+# Specify the parameters for the prior density of delta in the Bayesian (PPZ) design
+delta.vec <- seq(7, 10, 1) # values of delta.true used to simulate unconditional power and ESS
+delta.l <-  (delta.min) - c(1, 7, 6*sigma) # sets the levels of information on priors centered at delta.min for PPZ design
+delta.u <-  (delta.min) + c(1, 7, 6*sigma) # sets levels of information on priors centered at delta.min for PPZ design
+tails <- 0.0001 #0.45.decides how informative is prior on delta, in conjunction with delta.l and delta.u. See comments above
+############################################################################################################
+
+############################################################################################################
+## Data Frames for Saving Results ##########################################################################
 Simulation_by_delta_CPZ<- data.frame("True_delta"= numeric(0), "Average_SS_CPZ" =numeric(0),
                                     "Power_CPZ" = numeric(0), "Min_CP_PP" = numeric(0),"Max_CP_PP" = numeric(0))
 
@@ -85,12 +120,10 @@ Simulation_by_delta_PPZ<- data.frame("SimID"=numeric(0), "delta.l"= numeric(0), 
                                     "tails"= numeric(0), "True_delta"= numeric(0), "Average_SS_PPZ" = numeric(0),
                                     "Power_PPZ" = numeric(0), "Min_CP_PP" = numeric(0),"Max_CP_PP" = numeric(0))
 
-
 Simulation_Zonewise_CPZ<-data.frame("Min_CP_PP" = numeric(0),"Max_CP_PP" = numeric(0),
                                     "True_delta"= numeric(0),
                                     "Zone"= character(0), "Prob_Zonewise_CPZ"=numeric(0),
                                     "Average_SS_Zonewise_CPZ" = numeric(0), "Power_Zonewise_CPZ" = numeric(0))
-
 
 Simulation_Zonewise_PPZ<-data.frame("SimID"=numeric(0),"Min_CP_PP" = numeric(0),"Max_CP_PP" = numeric(0),
                                     "delta.l"= numeric(0), "delta.u"= numeric(0),
@@ -103,52 +136,10 @@ ppz.boundary   <-data.frame("SimID"=numeric(0),
                         "tails"= numeric(0), "cf" = numeric(0),
                         "z.l" = numeric(0), "z.c" = numeric(0),
                         "z.u" = numeric(0), "ce" = numeric(0))
+############################################################################################################
 
-
-## Input files
-source(prog.in)
-
-#########################################################################################################################
-# Specify design parameters of the base-case design #####################################################################
-n1 <- 85 # stage-1 sample size ###########################################################################################
-n2 <- 170 # cumulative sample size over both stages ######################################################################
-alpha <- 0.025 # 0ne sided type-1 error of base-case design ##############################################################
-z.alpha <- 1.96859564 # group sequential critical boundary at final analysis (in some other modules this is c2) ##########
-ce <- 2.96258805 # early efficacy boundary ############################################################################### 
-cf <- -1 # non binding futility boundary #################################################################################
-##########################################################################################################################
-
-##########################################################################################################################
-# Specify adaptation parameters
-k <- 2 # multiplier for SSR ##############################################################################################
-cpmin <-ppmin <- 0.8 # minimum conditional (or predictive) power demanded by sponsor in order to invoke SSR (PPR) ########
-cpmax <- ppmax <- 0.9 # maximum desired conditional (or predictive) power ################################################
-##########################################################################################################################
-
-##########################################################################################################################
-# Specify simulation parameters
-n.sim <- 1000 # 100000 # Change to 1000 for initial explorations
-delta.true <-10 # delta used for simulation to obtain zone wise operating characteristics
-delta.min <-7 # smallest clinically meaningful delta for determining promising zone for CPZ design
-sigma <- 20 # standard deviation of patient level response
-##########################################################################################################################
-
-##########################################################################################################################
-# Specify the parameters for the prior density of delta in the Bayesian (PPZ) design
-delta.vec <- seq(7, 10, 1) # values of delta.true used to simulate unconditional power and ESS
-delta.l <-  (delta.min) - c(1, 7, 6*sigma) # sets the levels of information on priors centered at delta.min for PPZ design
-delta.u <-  (delta.min) + c(1, 7, 6*sigma) # sets levels of information on priors centered at delta.min for PPZ design
-tails <- 0.0001 #0.45.decides how informative is prior on delta, in conjunction with delta.l and delta.u. See comments above
-#########################################################################################################################
-
-
-
-
-
-
-
-#######################################################################################################################
-## initialization of parameters
+############################################################################################################
+## initialization of parameters ############################################################################
 s0 <- rep(0, length(delta.l))
 m0 <- rep(0, length(delta.l))
 lb <- rep(0, length(delta.l))
@@ -218,7 +209,7 @@ ss.cpz.out<-sapply(z1vec, ss.cpz.function, zl=z.l.cpz, zc=z.c.cpz, zu=z.u.cpz,
 cp.cpz.out<- mapply(FUN = cp.star, z1=z1vec,  n2 = n2, n2star=ss.cpz.out, n1=n1, 
                   delta=delta.min, sigma=sigma, z.alpha=z.alpha, ce=ce, cf=cf)
 
-#####################################################################################################
+############################################################################################################
 
 
 start.time <- proc.time()
@@ -487,7 +478,7 @@ dev.off()
 
 
 
-#########################################################################################################
+############################################################################################################
 ##### BLOCK 3.  2x2 Grid Plots (png plots)
 
 xlim.l2 <- floor(min(PPZ_OC_out$Average_SS, CPZ_OC_out$Average_SS)/20)*20
@@ -588,7 +579,7 @@ legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, c
 
 dev.off()
 
-###############################################################################################  
+############################################################################################################
 
 ###### BLOCK 4.  2x2 Grid Plots (PDF plots)
 
@@ -788,16 +779,15 @@ dev.off()
 
 
 
-#####################################################################################
+############################################################################################################
 end.time <- proc.time()
 elpased.time <- end.time - start.time
-#####################################################################################
+############################################################################################################
 
 
 
-# #####################################################################
+############################################################################################################
 # Saving all PPZ summaries to CSV files
-# #####################################################################
 
 write.table(Simulation_by_delta_PPZ,
             file.path(out.dir, "PPZ_Operating_Characteristics_across_deltas.csv"),

@@ -4,6 +4,6 @@ It produces the Bayesian Predictive Promising Zone (PPZ) Designs and compares th
 It produces Figures 5.5 to Figure 5.8 and Table 5.4.
 
 
-MEMO TO ANI.
+MEMO TO ANI. - ALL DONE
 (1) Save all the files, other than the R files and this ReadMe, in a subfolder called Results.
 (2) Move all the Input Statements to the top of the code so that user can input the data right away.
