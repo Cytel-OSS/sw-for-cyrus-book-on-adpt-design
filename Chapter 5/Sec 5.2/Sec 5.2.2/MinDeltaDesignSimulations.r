@@ -1,41 +1,19 @@
 
-# Simulates optimal promising zone design, whose SSR rule is optimized for delta=delta.min, at any value of delta=delta.true.
-#The outputs are the power and sample size both zone wise and overall
+#####################################################################################
+# Simulates optimal promising zone design, whose SSR rule is optimized for delta=delta.min, 
+# at any value of delta=delta.true, which must be input from here.
+#
+delta.true <- 7 
+#
+# The outputs are the power and sample size both zone wise and overall.
+# IMPORTANT: You are required to run MinDeltaDesignPlots.r first. This is necessary because 
+# the base case design and the adaptation decision rules are inputted from there.
+######################################################################################
 
-rm(list=ls())
-#source("D:\\Cyrus-Office\\BookProject\\All-Chapters\\Chapter4\\Software for Chapter 4\\Adaptive with delta-min\\PZdesign.plots.r")
 
-## Paths and directories
-# Sourcing the helper functions from the tools directory
-tryCatch(
-  suppressWarnings(source(file.path("tools", "helper.R"), local = .GlobalEnv)),
-  error = function(first.error) {
-    source(
-      file.path("..", "..", "..", "tools", "helper.R"),
-      local = .GlobalEnv
-    )
-  }
-)
-
-# Setting up the base directory for executing this code
-base.dir <- get.base.dir(
-  cur.dir = getwd(),
-  sec.dir = "Chapter 5/Sec 5.2/Sec 5.2.2/"
-)
-
-# root <- getwd()
-# base.dir <- file.path(root, "Adaptive with delta-min")
-source(file.path(base.dir, "MinDeltaDesignPlots-PD.r"))
-
-#source("Adaptive with delta-min\\MinDeltaDesignPlots-PD.r")
-
-#delta.min and sigma are taken from MinDeltaDesignPlots-PD.R and is used in the get.req.ss function. 
-#Simulations are then performed with delta.true to get the zone wise and unconditional power and sample size
-
-delta.true = 10
 
 start_time <- Sys.time()
-num.sims <- 10000
+num.sims <- 10000 #increase or decrease number of simulations per desired accuracy
 mean.1 <- delta.true * sqrt(n1)/(2 * sigma)
 sim.data <- as.data.frame(matrix(0, nrow = num.sims, ncol = 7))
 colnames(sim.data) <- c("Sim.Ind", "Z.1", "CP", "Zone", "Z.2", "Success", "Sample.Size")
@@ -56,11 +34,11 @@ n2.prom.incr <- n2.prom - n1
 mean.2.prom <- delta.true * sqrt(n2.prom.incr)/(2 * sigma)
 z2.prom.incr <- rnorm(nrow(sim.data.prom), mean = mean.2.prom, sd = 1)
 
-#sim.data.prom[, "Z.2"] <- sqrt(n1/n2.prom) * sim.data.prom$Z.1 + sqrt(n2.prom.incr/n2.prom) * z2.prom.incr: FUNDAMENTAL ERROR!
+
 sim.data.prom[, "Z.2"] <- sqrt(n1/n2) * sim.data.prom$Z.1 + sqrt((n2-n1)/n2) * z2.prom.incr
 
-#sim.data.prom[, "Success"] <- ifelse(sim.data.prom[, "Z.2"] > qnorm(0.975), 1, 0) (in case of no early efficacy stopping)
-sim.data.prom[, "Success"] <- ifelse(sim.data.prom[, "Z.2"] > 1.9686, 1, 0) #(LDOF critical value)
+
+sim.data.prom[, "Success"] <- ifelse(sim.data.prom[, "Z.2"] > c2, 1, 0) #(LDOF critical value)
 sim.data.prom[, "Sample.Size"] <- n2.prom
 
 # simulate the rest of the data in the non-promising zones
@@ -76,32 +54,31 @@ sim.data.nonprom[, "Sample.Size"] <- n2
 
 # subdivide sim.data.nonprom into four data frames
 
-# 1. Futility zone: Z.1 < -1
-sim.data.nonprom.fut <- sim.data.nonprom[sim.data.nonprom$Z.1 < -1, ]
+# 1. Futility zone: Z.1 < cf
+sim.data.nonprom.fut <- sim.data.nonprom[sim.data.nonprom$Z.1 < cf, ]
 if (nrow(sim.data.nonprom.fut) > 0) {
   sim.data.nonprom.fut$CP <- 0
   sim.data.nonprom.fut$Zone <- 0
   sim.data.nonprom.fut$Success <- 0
-  sim.data.nonprom.fut$Sample.Size <- n1   # 85
+  sim.data.nonprom.fut$Sample.Size <- n1   
 }
 
-# 2. Unfavorable zone: -1 <= Z.1 < z.l
-sim.data.nonprom.unf <- sim.data.nonprom[sim.data.nonprom$Z.1 >= -1 &
+# 2. Unfavorable zone: cf <= Z.1 < z.l
+sim.data.nonprom.unf <- sim.data.nonprom[sim.data.nonprom$Z.1 >= cf &
                                            sim.data.nonprom$Z.1 < z.l, ]
 
-# 3. Favorable zone: z.u < Z.1 < 2.9626
+# 3. Favorable zone: z.u < Z.1 < ce
 sim.data.nonprom.fav <- sim.data.nonprom[sim.data.nonprom$Z.1 > z.u &
-                                           sim.data.nonprom$Z.1 < 2.9626, ]
+                                           sim.data.nonprom$Z.1 < ce, ]
 
-# 4. Efficacy zone: Z.1 >= 2.9626
-sim.data.nonprom.effi <- sim.data.nonprom[sim.data.nonprom$Z.1 >= 2.9626, ]
+# 4. Efficacy zone: Z.1 >= ce
+sim.data.nonprom.effi <- sim.data.nonprom[sim.data.nonprom$Z.1 >= ce, ]
 if (nrow(sim.data.nonprom.effi) > 0) {
   sim.data.nonprom.effi$Zone <- 4
   sim.data.nonprom.effi$Success <- 1
-  sim.data.nonprom.effi$Sample.Size <- n1   # 85
+  sim.data.nonprom.effi$Sample.Size <- n1   
 }
 
-#sim.data <- rbind(sim.data.nonprom, sim.data.prom) 
 
 # combine everything
 sim.data.big <- rbind(sim.data.nonprom.fut,
@@ -139,6 +116,8 @@ Samp.Size.Zone <- c(mean(fut$Sample.Size),
 results <- data.frame(Zone.Ind, Prob.Zone, Power.Zone, Samp.Size.Zone,
                       delta.true, sigma, n1, n2, nmax)
 
+write.csv(results, file.path(out.dir, "Zone Wise Power and ESS.csv"), row.names = FALSE)
+
 print(results)
 
 #Combine futility and unfavorable zones. And combine favorable and efficacy zones.
@@ -172,6 +151,8 @@ results.comb <- data.frame(Zone.Ind = Zone.Ind.comb,
                            Power.Zone = Power.Zone.comb,
                            Samp.Size.Zone = Samp.Size.Zone.comb,
                            delta.true, sigma, n1, n2, nmax)
+
+write.csv(results.comb, file.path(out.dir, "Zone Wise Power and ESS Combining Fut+Unf and Fav+Eff.csv"), row.names = FALSE)
 
 print(results.comb)
 
