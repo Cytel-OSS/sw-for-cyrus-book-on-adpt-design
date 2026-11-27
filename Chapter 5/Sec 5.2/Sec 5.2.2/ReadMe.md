@@ -1,5 +1,3 @@
-TODO: describe here what code and examples this folder contains and how to run that code.
-
 (1) This code supports the material in Section 5.2.2 of the book.
 
 (2) Run MinDeltaDesignPlots.r first. It will create the design and display a figure resembling Figure 5.4 but based on your actual inputs
