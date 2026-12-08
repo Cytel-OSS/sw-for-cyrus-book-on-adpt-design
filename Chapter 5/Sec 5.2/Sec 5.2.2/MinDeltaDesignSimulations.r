@@ -3,7 +3,7 @@
 # Simulates optimal promising zone design, whose SSR rule is optimized for delta=delta.min, 
 # at any value of delta=delta.true, which must be input from here.
 #
-delta.true <- 10
+delta.true <- 7
 #
 # The outputs are the power and sample size both zone wise and overall.
 # IMPORTANT: You are required to run MinDeltaDesignPlots.r first. This is necessary because 
@@ -49,7 +49,7 @@ n2.nonprom.incr <- n2.nonprom - n1
 mean.2.nonprom <- delta.true * sqrt(n2.nonprom.incr)/(2 * sigma)
 z2.nonprom.incr <- rnorm(nrow(sim.data.nonprom), mean = mean.2.nonprom, sd = 1)
 sim.data.nonprom[, "Z.2"] <- sqrt(n1/n2.nonprom) * sim.data.nonprom$Z.1 + sqrt(n2.nonprom.incr/n2.nonprom) * z2.nonprom.incr
-sim.data.nonprom[, "Success"] <- ifelse(sim.data.nonprom[, "Z.2"] > qnorm(0.975), 1, 0)
+sim.data.nonprom[, "Success"] <- ifelse(sim.data.nonprom[, "Z.2"] > c2, 1, 0)
 sim.data.nonprom[, "Sample.Size"] <- n2
 
 # subdivide sim.data.nonprom into four data frames

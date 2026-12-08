@@ -8,7 +8,14 @@
 # provided.
 #
 # Run this program first to input base case design, adaptation parameters and get adaptation plots
-# After that, run "MinDeltaDesignSimulations-PD.r" to simulate the design and get zone-wise results.
+# After that, run "MinDeltaDesignSimulations.r" to simulate the design and get 
+# overall and zone-wise power and ESS for different choices of delta.true
+#
+# ce, c2 and cf are stage-one, stage-two and futility boundaries of the base case design
+# ce and c2 are the Lan-DeMets critical values for a two-stage, equally spaced, one-sided
+# level-0.025 group sequential design. You and change these critical values as needed
+# cf is a non-binding futility boundary.You can change as needed. 
+# If you do not want to stop for futility, choose cf=-10
 ################################################################################################
 
 rm(list = ls())
@@ -23,9 +30,9 @@ library(latex2exp)
 ########################################################################
 # Input parameters for a base case 2-stage GSD #########################
 alpha <- 0.025 # one sided type-1 error
-ce <- 2.96258805 # efficacy boundary at first look
-c2 <- 1.96859564 # efficacy boundary at second look
-cf <- -1 # non-binding futility boundary
+ce <- 2.96258805 # Look 1 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+c2 <- 1.96859564 # Look 2 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+cf <- -1 # Non-binding futility boundary (set to -10 if no futility boundary is desired)
 n1 = 85 # stage-1 sample size ########################################
 n2 = 170 # stage-2 sample size ########################################
 #######################################################################
@@ -41,7 +48,7 @@ target.cp.max = 0.9 #########################################
 
 ####################################################################################################
 #Default Parameters. Do not change.
-delta.true = delta.min #Default for plots. It will change when running MinDeltaDesignSimulations-PD.r
+delta.true = delta.min #Default for plots. Change it when running MinDeltaDesignSimulations-PD.r
 nmax.prom = n2 #required to create the promising zone when nmax=n2 i.e. NoSSR case
 f = nmax/n2
 ###################################################################################################
@@ -261,10 +268,18 @@ if (n2 == nmax) {
 # Horizontal center of the promising zone
 zone.center <- (z.l + z.u) / 2
 
+# Vertical annotation positions for the sample size plot
+ss.annotation.title  <- n1 + (9/17) * (n2 - n1)
+ss.annotation.limits <- n1 + (3/17) * (n2 - n1)
+
+# Vertical annotation positions for the conditional power plot
+cp.annotation.title  <- (5/16) * target.cp.min
+cp.annotation.limits <- (3/16) * target.cp.min
+
 # Promising-zone limits displayed to two decimal places.
 # Unicode characters are used to avoid the parse() error.
 zone.label <- sprintf(
-  "%.2f \u2264 z\u2081 \u2264 %.2f",
+  "%.3f \u2264 z\u2081 \u2264 %.3f",
   z.l,
   z.u
 )
@@ -383,16 +398,15 @@ SS.Plot <- ggplot(
   annotate(
     "text",
     x = zone.center,
-    y = 130,
+    y = ss.annotation.title,
     label = "Promising Zone",
     size = 8.5
   ) +
   
-  # Promising-zone limits: centered and rounded to two decimals
   annotate(
     "text",
     x = zone.center,
-    y = 100,
+    y = ss.annotation.limits,
     label = zone.label,
     size = 8.5,
     parse = FALSE
@@ -528,21 +542,19 @@ CP.Plot <- ggplot(
   annotate(
     "text",
     x = zone.center,
-    y = 0.25,
+    y = cp.annotation.title,
     label = "Promising Zone",
     size = 8.5
   ) +
   
-  # Promising-zone limits: centered and rounded to two decimals
   annotate(
     "text",
     x = zone.center,
-    y = 0.15,
+    y = cp.annotation.limits,
     label = zone.label,
     size = 8.5,
     parse = FALSE
   ) +
-  
   geom_line(
     data = Red.Curve.Data,
     aes(x = Z.1, y = CP),

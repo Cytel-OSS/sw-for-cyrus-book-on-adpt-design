@@ -2,13 +2,8 @@
 
 (2) Run MinDeltaDesignPlots.r first. It will create the design and display a figure resembling Figure 5.4 but based on your actual inputs.
 
-(3) Then run MinDeltaDesignSimulations.r. It will simulate the design and create the outputs resembling those in Table 5.3 but based on your inputs for the variable delta.true.
+(3) Then run MinDeltaDesignSimulations.r. It will simulate the design and create the outputs resembling those in Table 5.3 but based on your inputs for the variable delta.true. 
 
-(4) Read the introductory comments at the start of each of the above two R programs. The input prompts are given there.
+(4) You may run MinDeltaDesignSimulations.r repeatedly with different values of delta.true to get operating characterstics across different delta.true values
 
-
-MEMO TO ANI - ALL DONE
-  (1) Create a Results folder.
-  (2) Save the .png in the Results folder.
-  (3) Save, in the Results folder, the data frame "results" in a csv file named Zone Wise Power and ESS.
-  (4) Save, in the Results folder, the data frame "results.com" in a csv file named Zone Wise Poser and ESS combining Fut+Unf and Fav+Eff.
+(5) Read the introductory comments at the beginning of MinDeltaDesignPlots.r and MinDeltaDesignSimulations.r for additional information concerning the input parameters
