@@ -3,7 +3,7 @@
 # Simulates optimal promising zone design, whose SSR rule is optimized for delta=delta.min, 
 # at any value of delta=delta.true, which must be input from here.
 #
-delta.true <- 7 
+delta.true <- 10
 #
 # The outputs are the power and sample size both zone wise and overall.
 # IMPORTANT: You are required to run MinDeltaDesignPlots.r first. This is necessary because 

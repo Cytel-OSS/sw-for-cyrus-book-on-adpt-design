@@ -18,9 +18,9 @@
 rm(list = ls())
 
 # To prevent R from creating an Rplots.pdf file when this script is executed non-interactively.
-options(device = function(...) {
-  grDevices::pdf(NULL)
-})
+# options(device = function(...) {
+#   grDevices::pdf(NULL)
+# })
 
 library(ggplot2)
 library(latex2exp)
