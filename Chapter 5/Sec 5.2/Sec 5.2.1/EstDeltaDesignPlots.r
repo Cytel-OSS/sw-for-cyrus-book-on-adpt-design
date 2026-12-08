@@ -13,6 +13,34 @@ library(gridExtra)
 library(latex2exp)
 
 ########################################################################
+
+# Input parameters for a base case 2-stage GSD #########################
+alpha <- 0.025 # one sided type-1 error
+ce <- 2.96258805 # Look 1 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+c2 <- 1.96859564 # Look 2 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+cf <- -1 # Non-binding futility boundary (set to -10 if no futility boundary is desired)
+n1 = 85 # stage-1 sample size ########################################
+n2 = 170 # stage-2 sample size ########################################
+#######################################################################
+
+########################################################################
+# Input parameters for an Adaptive Promising Zone Design
+# Based on conditional power evaluated at the stage-1 estimate of delta
+sigma = 20 ############################################################
+nmax = 340 ############################################################
+cp_min = 0.3 ##########################################################
+cp_max = 0.9 ##########################################################
+cp_target = 0.9 #######################################################
+########################################################################
+
+########################################################################
+# Value of delta for which you would like to have a conditional power profile
+# of your adaptive design. Typically you would input the smallest 
+# clinically meaning full delta here, but you can also use any other value of interest
+delta.plot = 7
+########################################################################
+
+########################################################################
 ## Paths and directories
 
 # Sourcing the helper functions from the tools directory
@@ -43,34 +71,7 @@ dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
 options(device = function(...) {
   grDevices::pdf(NULL)
 })
-
-########################################################################
-
-# Input parameters for a base case 2-stage GSD #########################
-alpha <- 0.025 # one sided type-1 error
-ce <- 2.96258805 # Look 1 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
-c2 <- 1.96859564 # Look 2 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
-cf <- -1 # Non-binding futility boundary (set to -10 if no futility boundary is desired)
-n1 = 85 # stage-1 sample size ########################################
-n2 = 170 # stage-2 sample size ########################################
-#######################################################################
-
-########################################################################
-# Input parameters for an Adaptive Promising Zone Design
-# Based on conditional power evaluated at the stage-1 estimate of delta
-sigma = 20 ############################################################
-nmax = 340 ############################################################
-cp_min = 0.3 ##########################################################
-cp_max = 0.9 ##########################################################
-cp_target = 0.9 #######################################################
-########################################################################
-
-########################################################################
-# Value of delta for which you would like to have a conditional power profile
-# of your adaptive design. Typically you would input the smallest 
-# clinically meaning full delta here, but you can also use any other value of interest
-delta.plot = 7
-########################################################################
+####################################################################################
 
 # CP with n1 at interim and n2 at final
 

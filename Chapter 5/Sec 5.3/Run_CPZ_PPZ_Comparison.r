@@ -11,30 +11,35 @@
 # Footnotes:
 # (1) Note that the optimal CPZ decision rule depends on the specified delta.min.
 #     But the optimal PPZ decision rule is free of dependence on delta.min.
-#     It does however depend on the choice of prior for delta. The prior is specified by three parameters,
+#     It does however depend on the choice of prior for delta. 
+#     The prior is specified by three parameters,
 #     delta_l, delta_u and tails, such that P0(delta<delta_l)=P0(delta>delta_u)=tails.
 #     delta_l, delta_u and tails, such that P0(delta<delta_l)=P0(delta>delta_u)=tails.
-#     This specification automatically induces the prior mean to be m0=(delta_l+ldelta_u)/2 and the 
-#     prior variance to be s0=(delta_u - delta_l)/(qnorm(1-tails)-qnorm(tails)).
+#     This specification automatically induces the prior mean to be m0=(delta_l+ldelta_u)/2
+#     and the prior variance to be s0=(delta_u - delta_l)/(qnorm(1-tails)-qnorm(tails)).
 #
-# (2) If the prior is informative (tails value is small, say 0.0001), then the posterior mean of delta
-#     will be more influenced by m0 and less influenced by the interim z1. Thus we would expect the 
-#     PPZ decision rule to be very sensitive to the choice of m0. And this would also spill over into 
-#     the unconditional operating characteristics of the PPZ design. For example if m0 is equal to
-#     delta.min, and (delta.l, delta.u) is a small interval with m0 at its center, and tails is 0.0001,
-#     the PPZ design should closely resemble the CPZ design with a small loss of power to account for 
-#     having spread the smallest clinically meaningful delta across (delta.l, delta.min) instead of 
+# (2) If the prior is informative (delta_l and delta_u close together), 
+#     then the posterior mean of delta will be more influenced by m0 
+#     and less influenced by the interim z1. Thus we would expect the 
+#     PPZ decision rule to be very sensitive to the choice of m0. 
+#     And this would also spill over into the unconditional 
+#     operating characteristics of the PPZ design. 
+#     For example if m0 is equal to delta.min, and (delta.l, delta.u) 
+#     is a small interval with m0 at its center, and tails is 0.0001,
+#     the PPZ design should closely resemble the CPZ design with a 
+#     small loss of power to account for having spread the smallest 
+#     clinically meaningful delta across (delta.l, delta.min) instead of 
 #     placing a point mass at delta.min.
 #
-# (3) But if the prior on delta is non-informative, (tails value is large, say 0.45, or alternatively 
-#     delta_l and delta_u are very far apart, say 6*sigma apart) then the posterior mean will be 
-#     more influenced by z1 and less by m0. Thus we would expect the PPZ decision rule to be much less 
-#     sensitive to the choice of m0 and we would expect it to lose more unconditional power because 
-#     the design is not being optimized at delta=delta.min but the uncertainty about delta.min is being 
-#     spread out over the region (delta.l, delta.u).
+# (3) But if the prior on delta is non-informative, (delta_l and delta_u are 
+#     say 6*sigma apart) then the posterior mean will be 
+#     more influenced by z1 and less by m0. Thus we would expect the PPZ decision rule
+#     to be much less sensitive to the choice of m0 and we would expect it to lose more
+#     unconditional power because the design is not being optimized at delta=delta.min 
+#     but the uncertainty about delta.min is being spread out over the region (delta.l, delta.u).
 #
-# (4) In this formulation "tails" refers to the area to the left of delta_L OR to the right of delta_U 
-#     but NOT to the sum of the areas.
+# (4) In this formulation "tails" refers to the area to the left of delta_L OR 
+#     to the right of delta_U, but NOT to the sum of the areas.
 #
 # (5) n.sim is the parameter for selecting the number of simulations. The plots and tables use 
 #     n.sim=100000. But if experimenting with the code, use n.sim=1000 to save time.
@@ -42,9 +47,37 @@
 
 rm(list=ls())
 
-
 ## load Packages
 library(tidyverse)
+
+############################################################################################################
+## Specify all input parameters below: #####################################################################
+
+# Specify design parameters of the base-case design
+n1 <- 85 # stage-1 sample size
+n2 <- 170 # cumulative sample size over both stages
+alpha <- 0.025 # 0ne sided type-1 error of base-case design
+c2 <- 1.96859564 # Look 2 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+ce <- 2.96258805 # Look 1 Lan-DeMets cut-off for equally spaced GSD at alpha=0.025 (Change if desired)
+cf <- -1 # Non-binding futility boundary (set to -10 if no futility boundary is desired)
+
+# Specify adaptation parameters
+k <- 2 # multiplier for SSR
+cpmin <-ppmin <- 0.8 # minimum conditional (or predictive) power demanded by sponsor in order to invoke SSR (PPR)
+cpmax <- ppmax <- 0.9 # maximum desired conditional (or predictive) power
+
+# Specify simulation parameters
+n.sim <- 1000 # 100000 # Change to 1000 for initial explorations
+delta.true <- 10 # delta used for simulation to obtain zone wise operating characteristics
+delta.min <- 7 # smallest clinically meaningful delta for determining promising zone for CPZ design
+sigma <- 20 # standard deviation of patient level response
+
+# Specify the parameters for the prior density of delta in the Bayesian (PPZ) design
+delta.vec <- seq(0, 10, 1) # values of delta.true used to plot delta versus unconditional power and ESS
+delta.l <-  (delta.min) - c(1, 3, 5, 7, sigma, 3*sigma, 6*sigma) # sets the levels of information on priors centered at delta.min for PPZ design
+delta.u <-  (delta.min) + c(1, 3, 5, 7, sigma, 3*sigma, 6*sigma) # sets levels of information on priors centered at delta.min for PPZ design
+tails <- 0.0001 #0.45.decides how informative is prior on delta, in conjunction with delta.l and delta.u. See comments above
+############################################################################################################
 
 ############################################################################################################
 ## Preliminaries ###########################################################################################
@@ -73,8 +106,22 @@ base.dir <- get.base.dir(
 )
 
 prog.in <- file.path(base.dir, "cpz_ppz_functions.r")
+
 out.dir <- file.path(base.dir, "Results")
 dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
+
+plot.2x2.dir <- file.path(out.dir, "2_by_2_grid")
+dir.create(plot.2x2.dir, recursive = TRUE, showWarnings = FALSE)
+
+plot.ESS.Pow.dir <- file.path(out.dir, "ESS_Power_vs_delta")
+dir.create(plot.ESS.Pow.dir, recursive = TRUE, showWarnings = FALSE)
+
+plot.CPZ_PPZ.dir <- file.path(out.dir, "SSR and CPZ-PPZ Plots")
+dir.create(plot.CPZ_PPZ.dir, recursive = TRUE, showWarnings = FALSE)
+
+plot.SSR_PPZ.dir <- file.path(out.dir, "SSR and PPZ_only Plots")
+dir.create(plot.SSR_PPZ.dir, recursive = TRUE, showWarnings = FALSE)
+
 ############################################################################################################
 
 ############################################################################################################
@@ -82,34 +129,7 @@ dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
 source(prog.in)
 ############################################################################################################
 
-############################################################################################################
-## Specify all input parameters below: #####################################################################
 
-# Specify design parameters of the base-case design
-n1 <- 85 # stage-1 sample size
-n2 <- 170 # cumulative sample size over both stages
-alpha <- 0.025 # 0ne sided type-1 error of base-case design
-z.alpha <- 1.96859564 # group sequential critical boundary at final analysis (in some other modules this is c2)
-ce <- 2.96258805 # early efficacy boundary
-cf <- -1 # non binding futility boundary
-
-# Specify adaptation parameters
-k <- 2 # multiplier for SSR
-cpmin <-ppmin <- 0.8 # minimum conditional (or predictive) power demanded by sponsor in order to invoke SSR (PPR)
-cpmax <- ppmax <- 0.9 # maximum desired conditional (or predictive) power
-
-# Specify simulation parameters
-n.sim <- 1000 # 100000 # Change to 1000 for initial explorations
-delta.true <-10 # delta used for simulation to obtain zone wise operating characteristics
-delta.min <-7 # smallest clinically meaningful delta for determining promising zone for CPZ design
-sigma <- 20 # standard deviation of patient level response
-
-# Specify the parameters for the prior density of delta in the Bayesian (PPZ) design
-delta.vec <- seq(7, 10, 1) # values of delta.true used to simulate unconditional power and ESS
-delta.l <-  (delta.min) - c(1, 7, 6*sigma) # sets the levels of information on priors centered at delta.min for PPZ design
-delta.u <-  (delta.min) + c(1, 7, 6*sigma) # sets levels of information on priors centered at delta.min for PPZ design
-tails <- 0.0001 #0.45.decides how informative is prior on delta, in conjunction with delta.l and delta.u. See comments above
-############################################################################################################
 
 ############################################################################################################
 ## Data Frames for Saving Results ##########################################################################
@@ -148,7 +168,7 @@ n2min <- n2  # minimum final sample size after SSR
 n2max <- n2*k # maximum final sample size after SSR
 w1 <- sqrt(n1/n2) # stage 1 weight for CHW combination statistic
 w2 <- sqrt((n2 - n1)/n2) #stage 2 weight for CHW combination statistic
-
+z.alpha <- c2 
 ## required functions
 CPZ.Sim.out<- OC.Power.SS.deltas.CPZ(delta.vec, delta=delta.min,
                                     n1=n1, n2=n2, k=k, ce=ce, cf=cf, z.alpha=z.alpha, 
@@ -274,12 +294,13 @@ obj = list(dl=lb[i], du=ub[i])
 #*******************************************************************************************************
 ## BLOCK 1. Plotting Expected Sample Size and Unconditional Power vs delta/sigma 
 
-# png(filename = file.path(out.dir, "ESS_Power_vs_delta",
+# png(filename = file.path(plot.ESS.Pow.dir,
 #                            paste0("ESS_Power_CPZ_PPZ_delta.u=", ub[i],
 #                                   "_delta.l=", lb[i], "_tails=", tails,
 #                                   "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax, ".png")),
 #       width = 1000, height = 600, units = "px")
-png(filename = file.path(out.dir,
+
+png(filename = file.path(plot.ESS.Pow.dir,
                         paste0("ESS_Power_CPZ_PPZ_delta.u=", ub[i],
                               "_delta.l=", lb[i], "_tails=", tails,
                               "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax, ".png")),
@@ -331,6 +352,8 @@ legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, c
 
 dev.off()
 
+
+
 #######***************************************************************************************************
 ## PPZ Data for plotting SSR and CP
 z.l.ppz <- get.z1.pp(target.pp=ppmin, m0=m0[i], s0= s0[i], n1=n1, sigma=sigma, 
@@ -354,64 +377,77 @@ xlim.u1 <- max(z1vec)
 ylim.l1<- floor(min(ss.ppz.out, ss.cpz.out)/20)*20
 ylim.u1<- ceiling(max(ss.ppz.out, ss.cpz.out)/20)*20
 
+
 ##***************************************************************************************
 #   
-# ### BLOCK 2a.Plotting Sample Size Rule and Conditional Power vs Z1 for PPZ and CPZ (not needed for book. 2x2 grid plots suffice)
+# ### BLOCK 2a.Plotting Sample Size Rule and Conditional Power vs Z1 for PPZ and CPZ 
 #   
-#   png(filename = file.path(out.dir,"SSR and CP Plots",
+#   png(filename = file.path(plot.CPZ_PPZ.dir,
 #                            paste0("SSR_CP.PP_CPZ_PPZ_delta.u=", delta.u[i],
 #                                   "_delta.l=", delta.l[i], "_tails=", tails,
 #                                   "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax,".png")),
 #       width = 1000, height = 600, units = "px")
 #   
 #   par(mfrow=c(1,2))
+
+
+png(filename = file.path(plot.CPZ_PPZ.dir,
+                         paste0("SSR_CP.PP_CPZ_PPZ_delta.u=", delta.u[i],
+                               "_delta.l=", delta.l[i], "_tails=", tails,
+                               "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax,".png")),
+    width = 1000, height = 600, units = "px")
+
+par(mfrow=c(1,2))
+#
 #   
-#   # Sample Size Rule
-#   plot(1, type = "n",
-#        xlim = c(xlim.l1, xlim.u1), ylim = c(ylim.l1, ylim.u1),
-#        xlab = "Z-Statistic at Interim Analysis", ylab = "Sample Size Rule",
-#        main = bquote(bold("Sample Size Rule at: "~ delta~"/"~sigma==~0.35 ~";"~
-#                             delta[l]== .(obj$dl)~";"~ delta[u]== .(obj$du))),
-#        sub = paste0("PP Min= ",cpmin, " and PP Max= ", cpmax),
-#        #sub = bquote("For Prior P(" ~ .(obj$dl) ~ " < " ~ delta ~ " < " ~ .(obj$du) ~ ") = 0.9999"),
-#        font.main=2, font.lab=2, font.axis=1, cex.main=1.4, cex.lab=1.2, cex.axis=1.2)
-#   
-#   abline(h=seq(ylim.l1,ylim.u1, 20), v=seq(xlim.l1, xlim.u1, 0.5), col = "gray90", lwd = 2, lty = 1)
-#   lines(z1vec, ss.cpz.out, type = "l", col = "red", lwd = 3, lty = 1)
-#   lines(z1vec, ss.ppz.out, type = "l", col = "black", lwd = 2, lty = 2)
-#   legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, cex=1)
-#   
-#   #........................................................................................
-#   
-#   # Conditional power without SSR
-#   
-#   plot(1, type = "n",
-#        xlim = c(xlim.l1, xlim.u1), ylim = c(0, 1),
-#        xlab = "Z-Statistic at Interim Analysis", ylab = "Conditional Power or Predictive Power",
-#        main = bquote(bold("Conditional Power at: "~ delta~"/"~sigma==~ 0.35 ~";"~
-#                             delta[l]== .(obj$dl)~";"~ delta[u]== .(obj$du))),
-#        sub = paste0("CP Min= PP Min= ",cpmin, " and CP Max= PP Max= ", cpmax),
-#        #sub = bquote("For Prior P(" ~ .(obj$dl) ~ " < " ~ delta ~ " < " ~ .(obj$du) ~ ") = 0.9999"),
-#        font.main=2, font.lab=2, font.axis=1, cex.main=1.4, cex.lab=1.2, cex.axis=1.2)
-#  
-#   abline(h=seq(0,1,0.1), v=seq(xlim.l1, xlim.u1, 0.5), col = "gray90", lwd = 2, lty = 1)
-#   lines(z1vec, cp.cpz.out, type = "l", col = "red", lwd = 3, lty = 1)
-#   lines(z1vec, pp.ppz.out, type = "l", col = "black", lwd = 2, lty = 2)
-#   legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, cex=0.5)
-#   
-#   dev.off()
+  # Sample Size Rule
+  plot(1, type = "n",
+       xlim = c(xlim.l1, xlim.u1), ylim = c(ylim.l1, ylim.u1),
+       xlab = "Z-Statistic at Interim Analysis", ylab = "Sample Size Rule",
+       main = bquote(bold("Sample Size Rule at: "~ delta~"/"~sigma==~0.35 ~";"~
+                            delta[l]== .(obj$dl)~";"~ delta[u]== .(obj$du))),
+       sub = paste0("PP Min= ",cpmin, " and PP Max= ", cpmax),
+       #sub = bquote("For Prior P(" ~ .(obj$dl) ~ " < " ~ delta ~ " < " ~ .(obj$du) ~ ") = 0.9999"),
+       font.main=2, font.lab=2, font.axis=1, cex.main=1.4, cex.lab=1.2, cex.axis=1.2)
+
+  abline(h=seq(ylim.l1,ylim.u1, 20), v=seq(xlim.l1, xlim.u1, 0.5), col = "gray90", lwd = 2, lty = 1)
+  lines(z1vec, ss.cpz.out, type = "l", col = "red", lwd = 3, lty = 1)
+  lines(z1vec, ss.ppz.out, type = "l", col = "black", lwd = 2, lty = 2)
+  legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, cex=1)
+
+  #........................................................................................
+
+  # Conditional Power Rule#
+  plot(1, type = "n",
+       xlim = c(xlim.l1, xlim.u1), ylim = c(0, 1),
+       xlab = "Z-Statistic at Interim Analysis", ylab = "Conditional Power or Predictive Power",
+       main = bquote(bold("Conditional Power at: "~ delta~"/"~sigma==~ 0.35 ~";"~
+                            delta[l]== .(obj$dl)~";"~ delta[u]== .(obj$du))),
+       sub = paste0("CP Min= PP Min= ",cpmin, " and CP Max= PP Max= ", cpmax),
+       #sub = bquote("For Prior P(" ~ .(obj$dl) ~ " < " ~ delta ~ " < " ~ .(obj$du) ~ ") = 0.9999"),
+       font.main=2, font.lab=2, font.axis=1, cex.main=1.4, cex.lab=1.2, cex.axis=1.2)
+
+  abline(h=seq(0,1,0.1), v=seq(xlim.l1, xlim.u1, 0.5), col = "gray90", lwd = 2, lty = 1)
+  lines(z1vec, cp.cpz.out, type = "l", col = "red", lwd = 3, lty = 1)
+  lines(z1vec, pp.ppz.out, type = "l", col = "black", lwd = 2, lty = 2)
+  legend("topleft", c("PPZ","CPZ"), col=c("black","red"), lty = c(2,1), lwd = 2, cex=0.5)
+
+  dev.off()
+
 
 
 #######***********************************************************************************
-### BLOCK 2b.Plotting Sample Size Rule and Conditional Power vs Z1 for PPZ only (needed in book chapter)
-i=2
+### BLOCK 2b.Plotting Sample Size Rule and Conditional Power vs Z1 for PPZ ONLY 
+##           With annoted Promising Zone (needed in book chapter)
 
-#   png(filename = file.path(out.dir,"SSR and CP Plots",
+
+#   png(filename = file.path(plot.SSR_PPZ.dir,
 #                            paste0("SSR_CP.PP_CPZ_PPZ_delta.u=", delta.u[i],
 #                                   "_delta.l=", delta.l[i], "_tails=", tails,
 #                                   "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax,".png")),
 #       width = 1000, height = 600, units = "px")
-png(filename = file.path(out.dir,
+
+png(filename = file.path(plot.SSR_PPZ.dir,
                         paste0("SSR_CP.PP_CPZ_PPZ_delta.u=", delta.u[i],
                               "_delta.l=", delta.l[i], "_tails=", tails,
                               "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax,".png")),
@@ -477,19 +513,19 @@ dev.off()
 
 
 
-
 ############################################################################################################
-##### BLOCK 3.  2x2 Grid Plots (png plots)
+##### BLOCK 3.  2x2 Grid Plots for Fig 5.6 to 5.8 of  book chapter 5 (png plots)
 
 xlim.l2 <- floor(min(PPZ_OC_out$Average_SS, CPZ_OC_out$Average_SS)/20)*20
 xlim.u2 <- ceiling(max(PPZ_OC_out$Average_SS, CPZ_OC_out$Average_SS)/20)*20
 
-#   png(filename = file.path(out.dir, "2_by_2_grid",
+#   png(filename = file.path(plot.2x2.dir,
 #                            paste0("ESS_Power_SSR_CP_CPZ_PPZ_delta.u=", ub[i],
 #                                   "_delta.l=", lb[i], "_tails=", tails,
 #                                   "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax, ".png")),
 #       width = 1000, height = 1000, units = "px")
-png(filename = file.path(out.dir,
+
+png(filename = file.path(plot.2x2.dir,
                         paste0("ESS_Power_SSR_CP_CPZ_PPZ_delta.u=", ub[i],
                               "_delta.l=", lb[i], "_tails=", tails,
                               "_cp_pp_min=", cpmin, "_cp_pp_max=", cpmax, ".png")),
@@ -581,7 +617,7 @@ dev.off()
 
 ############################################################################################################
 
-###### BLOCK 4.  2x2 Grid Plots (PDF plots)
+###### BLOCK 4.  2x2 Grid Plots for Fig 5.6 to 5.8 of book chapter 5 (PDF plots)
 
 xlim.l2 <- floor(min(PPZ_OC_out$Average_SS, CPZ_OC_out$Average_SS) / 20) * 20
 xlim.u2 <- ceiling(max(PPZ_OC_out$Average_SS, CPZ_OC_out$Average_SS) / 20) * 20
@@ -596,12 +632,8 @@ ylim.u3 <- ceiling(max(ss.ppz.out, ss.cpz.out) / 20) * 20
 x.min <- 0.35
 x.max <- 0.50
 
-#   plot.dir <- file.path(out.dir, "2_by_2_grid")
-plot.dir <- out.dir
-dir.create(plot.dir, recursive = TRUE, showWarnings = FALSE)
-
 outfile <- file.path(
-plot.dir,
+plot.2x2.dir,
 paste0("ESS_Power_SSR_CP_CPZ_PPZ_delta.u=", ub[i],
             "_delta.l=", lb[i],
             "_tails=", tails,

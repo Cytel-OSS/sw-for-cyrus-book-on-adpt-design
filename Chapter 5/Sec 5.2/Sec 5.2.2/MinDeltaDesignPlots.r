@@ -1,4 +1,3 @@
-
 ################################################################################################
 # This R code creates the optimal constrained promising zone design; AKA the CPZ design
 # with SSR rule optimized for delta=delta.min and CP evaluated at
@@ -23,9 +22,6 @@ rm(list = ls())
 library(ggplot2)
 library(gridExtra)
 library(latex2exp)
-
-
-
 
 ########################################################################
 # Input parameters for a base case 2-stage GSD #########################
@@ -63,9 +59,6 @@ options(device = function(...) {
 
 ## Paths and directories
 
-
-
-
 # Sourcing the helper functions from the tools directory
 tryCatch(
   suppressWarnings(
@@ -84,6 +77,9 @@ base.dir <- get.base.dir(
   cur.dir = getwd(),
   sec.dir = "Chapter 5/Sec 5.2/Sec 5.2.2/"
 )
+
+out.dir <- file.path(base.dir, "Results")
+dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
 ##################################################################
 
 # CP with n1 at interim and n2 at final
@@ -589,9 +585,6 @@ combined_plot
 
 
 # Save the plot
-
-out.dir <- file.path(base.dir, "Results")
-dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
 
 ggsave(
   filename = file.path(
