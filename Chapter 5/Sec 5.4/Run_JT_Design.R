@@ -1,17 +1,15 @@
-
 ###########################################################################################
 # This code supports the optimal Jennison and Turnbull (JT) design discussed in Section 5.4
 # This adaptive design maximizes unconditional power subject to a fixed expected sample size,
-# denoted by "targetn", at delta=delta_target=delta.tilde, the smallest clinically meaningful delta
+# denoted by "targetn", at delta=delta_target=delta.tilde, the smallest clinically meaningful delta.
 #
-# Run this entire code first. It will create the csv file; Delta_Power_ESS_JT.csv
+# Run this entire code. It will create the csv file "Delta_Power_ESS_JT.csv" first.
 # (Warning. This program can take about 45 minutes to run.)
-#
-# Then run the "Generate_JT_Plots.r" code. This will create plots of
+# It will then call "Generate_JT_Plots.R". This will create plots of
 # unconditional power and expected sample size for JT design optimized at delta=delta.tilde
 # generally the smallest clinically meaningful delta; aka delta.min in other programs
-# In addition, it will create conditional
-# plots of the optimal SSR rule and the corresponding conditional power at delta=delta.tilde 
+# In addition, it will create conditional plots of the optimal SSR rule and 
+# the corresponding conditional power at delta=delta.tilde. 
 #
 # ce, c2 and cf are stage-one, stage-two and futility boundaries of the base case design
 # The default values of ce and c2 are the Lan-DeMets critical values for a two-stage, equally spaced, one-sided
@@ -160,9 +158,7 @@ for(i in 1:length(delta.true)){
 }
 
 df.JT<-data.frame(delta=delta.true, gamm, ESS_JT, Power_JT)
-#write.table(df.JT, file.path(base.dir,"Results", "Delta_Power_ESS_JT.csv"), sep=",", row.names=FALSE)
-#write.table(df.JT, file.path(base.dir,"Results.cf.-1", "Delta_Power_ESS_JT.csv"), sep=",", row.names=FALSE)
-#write.table(df.JT, file.path(base.dir, "Delta_Power_ESS_JT.csv"), sep=",", row.names=FALSE)
+
 write.table(df.JT, data.out, sep=",", row.names=FALSE)
 
 
@@ -175,3 +171,9 @@ ESS_JT_df <- data.frame(
 
 print(ESS_JT_df)
 
+##########################################################################################
+# Now generating the JT design plots ################
+prog.in<-file.path(prog.dir, "Generate_JT_Plots.R")
+source(prog.in)
+
+##########################################################################################

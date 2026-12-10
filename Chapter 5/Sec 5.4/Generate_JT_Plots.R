@@ -1,34 +1,31 @@
 
 ################################################################################
-## Run this code AFTER you have run "Run_JT_Design.R"
-## and created Delta_Power_ESS_JT.csv 
-##
+## IMPORTANT: This file is sourced from "Run_JT_Design.R". DO NOT RUN IT BY ITSELF.
+
 ## This code  plots the JT optimal design used in Figures 5.9 and 5.10 of book chapter 5
 ## There is some optional code at the end of the file for better understanding of the
 ## JT optimization problem and for calculating conditional power. It can be ignored
 ###############################################################################
 
+# ##############################################################################
+# # To prevent R from creating an Rplots.pdf file when this script is executed non-interactively.
+# options(device = function(...) {
+#   grDevices::pdf(NULL)
+# })
+# ############################################################################
 
+# prog.dir <- base.dir
+# out.dir <- file.path(base.dir, "Results")
+# dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
 
-##############################################################################
-# To prevent R from creating an Rplots.pdf file when this script is executed non-interactively.
-options(device = function(...) {
-  grDevices::pdf(NULL)
-})
-############################################################################
-
-prog.dir <- base.dir
-out.dir <- file.path(base.dir, "Results")
-dir.create(out.dir, recursive = TRUE, showWarnings = FALSE)
-
-prog.in1<- file.path(prog.dir, "optimal_pz_fns_v4_unified.R")
-data.in1 <- file.path(out.dir, "Delta_Power_ESS_JT.csv")
+# prog.in1<- file.path(prog.dir, "optimal_pz_fns_v4_unified.R")
+# data.in1 <- file.path(out.dir, "Delta_Power_ESS_JT.csv")
 
 
 #--------------------------------------------------------------------------------------
-source(prog.in1)
+# source(prog.in1)
 
-JT.dat <- read.csv(data.in1)
+JT.dat <- df.JT # read.csv(data.in1)
 
 gamma<- unique(JT.dat$gamm)
 lambda <- 1/gamma
