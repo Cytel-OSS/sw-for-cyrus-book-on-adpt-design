@@ -1,3 +1,11 @@
+# Unified function library for Sections 5.4 and 5.5.
+# Uses deterministic normal-probability weighting for JT expected sample size
+# over the complete continuation interval (no preliminary PZ search required).
+# Retains the original CPZ/JT formulas and the two Pilz-derived functions
+# supplied in optimal_pz_fns_v4(match power)(10).R.
+# NOTE: Unconditional JT power continues to use Monte Carlo, as before.
+# The refined PZ boundaries in Section 5.4 are calculated in
+# Generate_JT_Plots_refined_PZ.R; this library supplies n2x_jt().
 
 # Functions used to generate results in the manuscript:
 # Hsiao S, Liu L, Mehta C, Optimal Promising Zone Designs, Biometrical Journal 2018
@@ -96,62 +104,47 @@ prob_zones <- function(z1min, z1max, ce, cf, theta, sigma, n1) {
 }
 
 
-# Expected sample size using JT method
+# Expected sample size using JT method.
+# Robust to an empty SSR region or an SSR region touching the search limits.
+# We tabulate the exact JT optimizing rule on the entire continuation region,
+# so there is no need to locate z1min / z1max before evaluating ESS.
 avgn_jt2 <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce, cf, theta, sigma,
                      theta_tilde, gam,
                      revenue, cost, objective, stepsize = 0.1,
                      search_z1_min_jt, search_z1_max_jt,
                      search_z1_increment_jt, mc = 1e5,
-                     revenue_bound = NULL, theta_revenue_bound = NULL) {
-  # expected values of z1
+                     revenue_bound = NULL, theta_revenue_bound = NULL,
+                     lookup_table_increments = 0.01) {
+  # Deterministic expectation of the same nearest-grid JT rule formerly
+  # evaluated by Monte Carlo. The sample-size optimizer is unchanged.
+  if (!is.finite(cf) || !is.finite(ce) || cf >= ce)
+    stop("avgn_jt2: finite boundaries cf < ce required")
+  if (!is.finite(lookup_table_increments) || lookup_table_increments <= 0)
+    stop("avgn_jt2: lookup_table_increments must be positive")
+
+  n_intervals <- max(1L, ceiling((ce - cf) / lookup_table_increments))
+  z1grid <- seq(cf, ce, length.out = n_intervals + 1L)
+  nstar <- n2x_jt(
+    n1 = n1, n2 = n2, n2min = n2min, n2max = n2max,
+    z1 = z1grid, bdry = bdry, w1 = w1, w2 = w2,
+    theta_tilde = theta_tilde, sigma = sigma, ce = ce, cf = cf,
+    gam = gam, revenue = revenue, cost = cost, objective = objective,
+    stepsize = stepsize, revenue_bound = revenue_bound,
+    theta_revenue_bound = theta_revenue_bound
+  )
+  if (length(nstar) != length(z1grid) || any(!is.finite(nstar)))
+    stop("avgn_jt2: invalid JT lookup table")
+
   Ez1 <- expected_z1(theta = theta, sigma = sigma, n1 = n1)
-  # density of z1
-  fz1 <- function(z1) {
-    dnorm(z1 - Ez1)
-  }
-
-  # SSR region boundaries on z scale
-  z1min <- find_z1min_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, bdry = bdry,
-                         w1 = w1, w2 = w2, theta_tilde = theta_tilde,
-                         sigma = sigma, ce=ce, cf=cf, gam = gam, revenue = revenue, cost = cost,
-                         objective = objective, stepsize = stepsize,
-                         search_z1_min_jt = search_z1_min_jt,
-                         search_z1_max_jt = search_z1_max_jt,
-                         search_z1_increment_jt = search_z1_increment_jt, 
-                         revenue_bound = revenue_bound,
-                         theta_revenue_bound = theta_revenue_bound)
-  z1max <- find_z1max_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, bdry = bdry,
-                         w1 = w1, w2 = w2, theta_tilde = theta_tilde,
-                         sigma = sigma, ce=ce, cf=cf, gam = gam, revenue = revenue, cost = cost,
-                         objective = objective, stepsize = stepsize,
-                         search_z1_min_jt = search_z1_min_jt,
-                         search_z1_max_jt = search_z1_max_jt,
-                         search_z1_increment_jt = search_z1_increment_jt, revenue_bound = revenue_bound,
-                         theta_revenue_bound = theta_revenue_bound)
-  z1grid <- seq(z1min, z1max, lookup_table_increments)
-  n2x_lookup_table <- n2x_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, z1 = z1grid,
-                             bdry = bdry, w1 = w1, w2 = w2,
-                             theta_tilde = theta_tilde, sigma = sigma, ce=ce, cf=cf, 
-                             gam = gam, revenue = revenue, cost = cost,
-                             objective = objective, stepsize = stepsize,
-                             revenue_bound = revenue_bound, theta_revenue_bound = theta_revenue_bound)
-  # faster computation of n2 star
-  n2x_jt_fast <- function(z1) {
-    out <- numeric(length(z1))
-    ssr_region <- (z1 > z1min & z1 < z1max & z1 < ce & z1 > cf)
-    out[z1 > ce | z1 < cf] <- n1
-    out[!ssr_region & z1 < ce & z1 > cf] <- n2
-    
-    out[ssr_region] <- n2x_lookup_table[closest_z1(z1[ssr_region], z1grid,
-                                                   lookup_table_increments)]
-   
-    out
-  }
-
-  # monte carlo integration - average n2x over randomly sampled z1 values
-  mean(n2x_jt_fast(rnorm(mc, mean = Ez1, sd = 1)))
+  # A lookup point represents Z1 values halfway to its adjacent points.
+  # Clip the endpoint cells at the continuation boundaries cf and ce.
+  mid <- (head(z1grid, -1L) + tail(z1grid, -1L)) / 2
+  breaks <- c(cf, mid, ce)
+  weights <- diff(pnorm(breaks, mean = Ez1, sd = 1))
+  p_stop <- pnorm(cf, mean = Ez1, sd = 1) +
+            pnorm(ce, mean = Ez1, sd = 1, lower.tail = FALSE)
+  n1 * p_stop + sum(nstar * weights)
 }
-
 
 # Expected sample size of CPZ design using sloped SSR rule
 avgn_ssrslope <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce, cf,
@@ -305,72 +298,50 @@ uncond_pwr_jt2 <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce=ce, cf=cf,  th
                           revenue, cost, objective, stepsize = 0.1,
                           search_z1_min_jt, search_z1_max_jt,
                           search_z1_increment_jt, mc = 1e5,
-                          revenue_bound = NULL, theta_revenue_bound = NULL) {
-  z1min <- find_z1min_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, bdry = bdry,
-                         w1 = w1, w2 = w2, theta_tilde = theta_tilde,
-                         sigma = sigma, ce=ce, cf=cf, gam = gam, revenue = revenue, cost = cost,
-                         objective = objective, stepsize = stepsize,
-                         search_z1_min_jt = search_z1_min_jt,
-                         search_z1_max_jt = search_z1_max_jt,
-                         search_z1_increment_jt = search_z1_increment_jt,
-                         revenue_bound = revenue_bound, theta_revenue_bound = theta_revenue_bound)
-  z1max <- find_z1max_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, bdry = bdry,
-                         w1 = w1, w2 = w2, theta_tilde = theta_tilde,
-                         sigma = sigma, ce=ce, cf=cf,  gam = gam, revenue = revenue, cost = cost,
-                         objective = objective, stepsize = stepsize,
-                         search_z1_min_jt = search_z1_min_jt,
-                         search_z1_max_jt = search_z1_max_jt,
-                         search_z1_increment_jt = search_z1_increment_jt,
-                         revenue_bound = revenue_bound, theta_revenue_bound = theta_revenue_bound)
-  # set up lookup table for n2x to speed up computation
-  z1grid <- seq(z1min, z1max, lookup_table_increments)
-  n2x_lookup_table <- n2x_jt(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max, z1 = z1grid,
-                             bdry = bdry, w1 = w1, w2 = w2,
-                             theta_tilde = theta_tilde, sigma = sigma, ce=ce, cf=cf, 
-                             gam = gam, revenue = revenue, cost = cost,
-                             objective = objective, stepsize = stepsize,
-                             revenue_bound = revenue_bound, theta_revenue_bound = theta_revenue_bound)
-  # expected values of z1
+                          revenue_bound = NULL, theta_revenue_bound = NULL,
+                          lookup_table_increments = 0.01) {
+  # As in avgn_jt2, tabulate the JT rule over the full continuation region.
+  # This also works when there is no sample-size increase region.
+  if (!is.finite(cf) || !is.finite(ce) || cf >= ce)
+    stop("uncond_pwr_jt2: finite stopping boundaries with cf < ce are required")
+  if (length(lookup_table_increments) != 1L ||
+      !is.finite(lookup_table_increments) || lookup_table_increments <= 0)
+    stop("uncond_pwr_jt2: lookup_table_increments must be positive")
+  if (length(mc) != 1L || !is.finite(mc) || mc < 1 || mc != floor(mc))
+    stop("uncond_pwr_jt2: mc must be a positive integer")
+
+  n_intervals <- max(1L, ceiling((ce - cf) / lookup_table_increments))
+  z1grid <- seq(cf, ce, length.out = n_intervals + 1L)
+  grid_step <- (ce - cf) / n_intervals
+  n2x_lookup_table <- n2x_jt(
+    n1 = n1, n2 = n2, n2min = n2min, n2max = n2max,
+    z1 = z1grid, bdry = bdry, w1 = w1, w2 = w2,
+    theta_tilde = theta_tilde, sigma = sigma, ce = ce, cf = cf,
+    gam = gam, revenue = revenue, cost = cost,
+    objective = objective, stepsize = stepsize,
+    revenue_bound = revenue_bound,
+    theta_revenue_bound = theta_revenue_bound
+  )
+  if (length(n2x_lookup_table) != length(z1grid) ||
+      any(!is.finite(n2x_lookup_table)))
+    stop("uncond_pwr_jt2: JT lookup table contains missing or non-finite values")
+
   Ez1 <- expected_z1(theta = theta, sigma = sigma, n1 = n1)
-  # density of z1
-  fz1 <- function(z1) {
-    dnorm(z1 - Ez1)
+  sampled_z1 <- rnorm(mc, mean = Ez1, sd = 1)
+  result <- numeric(mc)
+  result[sampled_z1 >= ce] <- 1  # early efficacy stopping
+  continuing <- sampled_z1 > cf & sampled_z1 < ce
+  if (any(continuing)) {
+    z1_continue <- sampled_z1[continuing]
+    idx <- closest_z1(z1_continue, z1grid, grid_step)
+    result[continuing] <- mapply(
+      FUN = cp, n2x = n2x_lookup_table[idx], z1 = z1_continue,
+      MoreArgs = list(n1 = n1, bdry = bdry, w1 = w1, w2 = w2,
+                      theta_cp = theta, sigma = sigma, ce = ce, cf = cf)
+    )
   }
-
-  # faster computation of n2 star
-  n2x_jt_fast <- function(z1) {
-    out <- numeric(length(z1))
-    ssr_region <- (z1 > z1min & z1 < z1max & z1 < ce & z1 > cf)
-    
-    early_stop_region <- (z1 > ce | z1 < cf)
-    
-    out[early_stop_region] <- n1
-    
-    #out[!ssr_region & z1 > ce & z1 < cf] <- n1
-    out[!ssr_region & !early_stop_region] <- n2
-    
-    out[ssr_region] <- n2x_lookup_table[closest_z1(z1[ssr_region], z1grid,
-                                                   lookup_table_increments)]
-    out
-  }
-
-  # fast computation of conditional power using lookup table
-  cp_fast <- function(z1) {
-    out <- numeric(length(z1))
-    z1nostop <- (z1 < ce & z1 > cf)
-    out[z1 > ce] <- 1 # cp=1 if early efficacy stop
-    out[z1 < cf] <- 0 # cp=0 if early futility stop
-    out[z1nostop] <- mapply(FUN = cp,
-                           n2x = n2x_jt_fast(z1[z1nostop]),
-                           z1 = z1[z1nostop],
-                           n1 = n1, bdry = bdry, w1 = w1, w2 = w2, theta_cp = theta,
-                           sigma = sigma, ce = ce, cf=cf)
-    out
-  }
-
-  mean(cp_fast(rnorm(mc, mean = Ez1, sd = 1)))
+  mean(result)
 }
-
 
 
 # Unconditonal power for CPZ design with sloped SSR rule
@@ -510,8 +481,7 @@ uncond_pwr_ssrslope_noflat <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce, c
 # Gives final re-estimated sample size given the interim statistic is z1
 n2x_jt <- function(n1, n2, n2min, n2max, z1, bdry, w1, w2,
                    theta_tilde, sigma , ce, cf, gam, revenue, cost, objective, stepsize = 1,
-                   revenue_bound = NULL, theta_revenue_bound = NULL) 
-  {
+                   revenue_bound = NULL, theta_revenue_bound = NULL) {
   optimize_objective(n1 = n1, n2 = n2, n2min = n2, n2max = n2max, z1 = z1, bdry = bdry,
                      w1 = w1, w2 = w2, theta_tilde = theta_tilde, sigma = sigma ,
                      ce=ce, cf=cf, gam = gam,
@@ -748,5 +718,74 @@ find_gam_match_pow<- function(target.pow, gam_min, gam_max, nsteps,
   mean(c(gam_min, gam_max))
 }
 
+##############################################################
+### Borrowed from "Optimization_functions_PilzDesigns.r" #####
 
+### n2(z1) for with efficacy and user specified futility boundaries 
+get.n2star.stop<-function(z1, lambda, delta.target, delta0, delta.true,
+                          sigma, c2, ce, cf, n1, n2, k) 
+{
+  
+  n2max <- n2*k
+  delta_st <- (delta.target-delta0)/(2*sigma)
+  
+  fn2_star.incr<-function(n2star.incr)
+  {
+    2*log(sqrt(8*pi)/lambda)-2*log(delta_st)+log(n2star.incr)+
+      ((sqrt(n2)*c2-sqrt(n1)*z1)/sqrt(n2-n1)-sqrt(n2star.incr)*delta_st)^2
+  }
+  
+  
+  if(cf < z1 & z1 <ce){
+    
+    n2star.incr<-tryCatch(
+      {
+        uniroot(fn2_star.incr,c(0.001,10000), tol=0.0001)$root
+      },
+      
+      error=function(e) {
+        e
+        
+        n2-n1                    ## we set the value of incremental sample size to n2 
+        ## if root of the equation doesn't exist    
+      },
+      warning=function(w)
+      {
+        w
+        NA
+      }
+    )
+    
+    n2star <- n1+ n2star.incr
+    n2star.final<- ifelse(n2star< n2, n2 , ifelse(n2star>n2max, n2max, n2star)) 
+    #nstar.final<-  ifelse(nstar>nmax, nmax, nstar)
+    
+    n2star.incr.final<-n2star.final-n1
+    
+    CondProb<-Cond_Prob(n1=n1, n2=n2, c2=c2, z=z1, n2_z1=n2star.final,
+                        delta.true=delta.true, delta0=delta0, sigma=sigma)
+    
+    
+    n2.ret.df<-data.frame(delta.target,delta.true,lambda,z1, n2star.incr, n2star.incr.final, n2star,
+                          n2star.final, CondProb)
+    
+    return(n2.ret.df)
+  }else
+  {
+    n2star.incr.final<-n2star.incr<-0
+    n2star.final<-n2star<-n1+n2star.incr
+    CondProb<-ifelse(z1<=cf,0,1)
+    
+    n2.ret.df<-data.frame(delta.target,delta.true,lambda,z1, n2star.incr, n2star.incr.final, n2star,
+                          n2star.final, CondProb)
+    return(n2.ret.df)
+  }
+}
 
+## probability in the continuation region
+
+Cond_Prob<-function(n1, n2, c2, z, n2_z1, delta.true, delta0, sigma){
+  del_st<-(delta.true-delta0)/(2*sigma)
+  cont.prob<-1-pnorm((sqrt(n2)*c2-sqrt(n1)*z)/sqrt(n2-n1)-sqrt(n2_z1 - n1)*del_st)
+  return(cont.prob)
+}
