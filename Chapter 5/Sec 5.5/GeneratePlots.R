@@ -1,16 +1,5 @@
-# 
-# rm(list=ls())
-# 
-# library(tidyverse)
-# 
-# 
-# setwd("D:/Cyrus-Office/Papers/Adaptive and Multiple Testing/MehtaPapers/Wiley StatsRef Chapter/sw-for-cyrus-book-on-adpt-design-main/Chapter 5/Sec 5.5")
-# 
-# root <- getwd()
-# base.dir<-file.path(root, "Adaptive with JT-CPZ comparison")
-# prog.dir <- file.path(base.dir, "Programs")
-# out.dir <- file.path(base.dir, "Results")
-# 
+# IMPORTANT: Do not run this code by itself. It is sourced by Run_CPZ_JT_Design.R.
+
 # prog.in<-file.path(prog.dir, "optimal_pz_fns_v4(match power).R")
 data.in1<-file.path(out.dir,"Delta.Power.ESS_CPZ.csv")
 data.in2<-file.path(out.dir,"Delta.Power.ESS_JT.csv")
@@ -23,50 +12,36 @@ JT.dat <- JT.dat %>% filter(Delta <= delta.max)
 CPZ.dat <- CPZ.dat %>% filter(delta <= delta.max)
 delta.true <- unique(JT.dat$Delta)
 
-## Design Inputs
-# sigma <- 1    
-# 
-# k <- 1.5
-# n1 <- 140                                         # stage 1 total sample size
-# n2 <- 280                                        # planned final sample size
-# n2min <- n2                                      # minimum final sample size after SSR
-# n2max <- n2*k                                  # maximum final sample size after SSR
-# 
-# w1 <- sqrt(n1/n2)                                # stage 1 weight for CHW combination statistic
-# w2 <- sqrt((n2 - n1)/n2)                         # stage 2 weight for CHW combination statistic
-# 
-# ce <- 2.96258805                                 # early efficacy boundary 
-# c2 <- 1.96859564                                 # efficacy boundary at second look
-# cf <- -1  
 
-delta0 <- 0                                     # delta under null
-delta.target <- delta.tilde #<- 0.29
 
-pow.ess.min.cpz.delta.0.29<-CPZ.dat %>% filter(delta==delta.target)
-pow.ess.min.jt.delta.0.29<-JT.dat %>% filter(Delta==delta.target)
-cp.max <- unique(pow.ess.min.cpz.delta.0.29$CP.max)
+delta0 <- 0       # delta under null
+delta.target <- delta.tilde
+
+pow.ess.min.cpz.delta<-CPZ.dat %>% filter(delta==delta.target)
+pow.ess.min.jt.delta<-JT.dat %>% filter(Delta==delta.target)
+cp.max <- unique(pow.ess.min.cpz.delta$CP.max)
 
 
 #######################################################################
 ## ESS and Power vs CPMin Plots (Fig 5.15 of book); (Fig 7 of paper)
 
-xlim.l <- min(pow.ess.min.cpz.delta.0.29$CP.min)
-xlim.u <- max(pow.ess.min.cpz.delta.0.29$CP.min)
+xlim.l <- min(pow.ess.min.cpz.delta$CP.min)
+xlim.u <- max(pow.ess.min.cpz.delta$CP.min)
 
-ylim.l1 <- floor(min (pow.ess.min.cpz.delta.0.29$ESS)/20)*20
-ylim.u1 <- ceiling(max (pow.ess.min.cpz.delta.0.29$ESS)/20)*20
+ylim.l1 <- floor(min (pow.ess.min.cpz.delta$ESS)/20)*20
+ylim.u1 <- ceiling(max (pow.ess.min.cpz.delta$ESS)/20)*20
 
-ylim.l2 <- floor(min (pow.ess.min.cpz.delta.0.29$Power)*10)/10
-ylim.u2 <- ceiling(max (pow.ess.min.cpz.delta.0.29$Power)*10)/10
+ylim.l2 <- floor(min (pow.ess.min.cpz.delta$Power)*10)/10
+ylim.u2 <- ceiling(max (pow.ess.min.cpz.delta$Power)*10)/10
 
 for(i in 1:length(cp.max)){
   
-  png(filename = file.path(out.dir,"ESS_Power_vs_CPMin", paste0("ESS_Power_CPZ_JT_CPMin_Plots_delta= 0.29",
+  png(filename = file.path(Power.CPMin.dir, paste0("ESS_Power_CPZ_JT_CPMin_Plots",
                                               " CPMax= ", cp.max[i], ".png")), 
     width = 1000, height = 600, units = "px")
   
- cpz.plot.dat<- pow.ess.min.cpz.delta.0.29 %>% filter(CP.max==cp.max[i])
- jt.plot.dat<- pow.ess.min.jt.delta.0.29 %>% filter(CP.max==cp.max[i])
+ cpz.plot.dat<- pow.ess.min.cpz.delta %>% filter(CP.max==cp.max[i])
+ jt.plot.dat<- pow.ess.min.jt.delta %>% filter(CP.max==cp.max[i])
  
 par(mfrow=c(1,2))
 
@@ -109,11 +84,8 @@ plot(1, type = "n",
      cex.main = cex.main,
      cex.lab  = cex.lab,
      cex.axis = cex.axis,
-     #main = expression(paste("Expected Sample Size vs CP Min at ", delta,"/",sigma, "= 0.29"))
      main = expression(paste("Expected Sample Size: JT vs CPZ for increasing cp_min")))                        
-     ####Modification of Apurva's Code
-     # ,sub = paste("CP Max= ", cp.max[i])
-     ####End Modification
+     
      
 abline(h=pretty(c(ylim.l1, ylim.u1), n=8),
        v=pretty(c(xlim.l, xlim.u), n=8),
@@ -146,8 +118,8 @@ ylim.u_1 <- ceiling(max(JT.dat$ESS)/20)*20
 ylim.l_2 <- floor(min(JT.dat$Power)*10)/10
 ylim.u_2 <- ceiling(max(JT.dat$Power)*10)/10
 
-cp.max <- unique(pow.ess.min.cpz.delta.0.29$CP.max)
-cp.min <- unique(pow.ess.min.cpz.delta.0.29$CP.min)
+cp.max <- unique(pow.ess.min.cpz.delta$CP.max)
+cp.min <- unique(pow.ess.min.cpz.delta$CP.min)
 
 for(i in 1:length(cp.min)){
   for(j in 1:length(cp.max)){
@@ -159,7 +131,7 @@ for(i in 1:length(cp.min)){
     
     
     # Operating Characteristics: Power and Expected Sample Size
-    png(filename = file.path(out.dir ,"ESS_Power_vs_delta",
+    png(filename = file.path(Power.delta.dir,
                    paste0("Power_ESS_vs_delta at CPMin= ", cp.min[i],
                    "CPMax= ", cp.max[j], ".png")),
         width = 1000, height = 600, units = "px")
@@ -212,18 +184,9 @@ for(i in 1:length(cp.min)){
     }
 }  
 
-##--------------------------------------------------------------------------------------
-### Graphs of SSR and conditional power versus z1. CP_min ranges between 0.2 and 0.9 and CP_max fixed at 0.9.
-# Figure 3 of the paper shows the superimposed CPZ and JT graphs optimized for delta/sigma=0.29 with CP_min=0.8
-# Figure 5 of the paper shows the superimposed CPZ and JT graphs optimized for delta/sigma=0.29 with CP_min=0.2
 
-# CPZ and JT graphs are superimposed as follows. First the optimal CPZ design at  delta/sigma=0.29 is created. 
-#This is the black graph in Figure 3 (or 5) of the paper. Then the ESS of this CPZ design is computed
-# Then the optimal JT graph is constructed for this same value of ESS. This is the red graph in Figure 3 (or 5)
-# Then the two graphs are superimposed
-
-cp.max <- unique(pow.ess.min.cpz.delta.0.29$CP.max)
-cp.min <- unique(pow.ess.min.cpz.delta.0.29$CP.min)
+cp.max <- unique(pow.ess.min.cpz.delta$CP.max)
+cp.min <- unique(pow.ess.min.cpz.delta$CP.min)
 
 for( i in 1: length(cp.min)){
   for(j in 1: length(cp.max)){
@@ -288,8 +251,8 @@ for( i in 1: length(cp.min)){
     ylim.u <- ceiling(max(SSR_CPZ)/20)*20
     
     # Operating Characteristics: Sample Size Rule and Conditional Power
-    png(filename = file.path(out.dir,"SSR_CP_vs_z1",paste0("SSR_CP_vs_z1_CPMin= ", cp.min[i],
-                                                           "_CPMax= ", cp.max[j],".png")),
+    png(filename = file.path(SSR.CP.dir,
+        paste0("SSR_CP_vs_z1_CPMin= ", cp.min[i], "_CPMax= ", cp.max[j],".png")),
         width = 1000, height = 600, units = "px")
     
     par(mfrow=c(1,2))
@@ -297,9 +260,7 @@ for( i in 1: length(cp.min)){
          xlim = c(min(z1vec), max(z1vec)),
          ylim = c(ylim.l, ylim.u),
          xlab = "Interim Test Statistic Z1", ylab = "Sample Size Rule",
-         #main = expression(bold(paste("Sample Size Rule at ", delta,"/", sigma, "= 0.29"))),
          main = bquote(bold("Conditional Power at " ~ delta[min] == .(delta.tilde))),
-         #sub = paste0("CP Min= ",cp.min[i], " and CPMax= ", cp.max[j]),
          font.main=2, font.lab=2, font.axis=1, cex.main=2, cex.lab=2, cex.axis=1.6, cex.sub=1.3)
     
     #  Sample Size Rule
@@ -320,8 +281,6 @@ for( i in 1: length(cp.min)){
          ylim = c(0, 1),
          xlab = "Interim Test Statistic Z1", ylab = "Conditional Power",
          main = bquote(bold("Sample Size Rule at " ~ delta[min] == .(delta.tilde))),
-         #main = expression(bold(paste("Conditional Power at ", delta,"/", sigma, "= 0.29"))),
-         #sub = paste("CP Min= ",cp.min[i], " and CPMax= ", cp.max[j]),
          font.main=2, font.lab=2, font.axis=1, cex.main=2, cex.lab=2, cex.axis=1.6, cex.sub=1.3)
     
     # Expected Sample Size

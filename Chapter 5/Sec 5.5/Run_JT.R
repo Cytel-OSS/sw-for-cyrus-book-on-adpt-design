@@ -1,49 +1,21 @@
+# IMPORTANT: Do not run this code by itself. It is sourced by Run_CPZ_JT_Design.R.
 
-#rm(list=ls())
+###############################################################################
+###############################################################################
 
-#library(tidyverse)
-
-
-#setwd("D:\\Cyrus-Office\\Papers\\Adaptive and Multiple Testing\\MehtaPapers\\Wiley StatsRef Chapter\\sw-for-cyrus-book-on-adpt-design-main\\Chapter 5\\Sec 5.5")
-
-#root <- getwd()
-# base.dir<-file.path(root, "Adaptive with JT-CPZ comparison")
-# prog.dir <- file.path(base.dir, "Programs")
-# out.dir <- file.path(base.dir, "Results")
-# 
-# prog.in<-file.path(prog.dir, "optimal_pz_fns_v4(match power).R")
 data.in<-file.path(out.dir,"Delta.Power.ESS_CPZ.csv")
 data.out<-file.path(out.dir,"Delta.Power.ESS_JT.csv")
 
 
-source(prog.in)
+source(file.path(prog.dir, "optimal_pz_fns_v4_unified.R"))
 dat.in<-read.csv(data.in)
 
 #------------------------------------------------------------------------------------
 #------------------------------------------------------------------------------------
 
 
-# Inputs for CPZ design
-# sigma <- 1                                        # fixed standard deviation for normal endpoint
-# delta.min <- 0.29  ### 7/20 =0.35                 # delta min of interest  for power curve
-# delta.max <- 0.4                                  # delta max of interest for power curve
-# delta.tilde <- 0.29                              # reference theta for CP calculations (smallest clinically meaningful delta)
-# deltavec <- seq(delta.min, delta.max, 0.01)
-# 
-# k <- 1.5
-# n1 <- 140                                         # stage 1 total sample size
-# n2 <- 280                                        # planned final sample size
-# n2min <- n2                                      # minimum final sample size after SSR
-# n2max <- n2*k                                  # maximum final sample size after SSR
-# 
-# w1 <- sqrt(n1/n2)                                # stage 1 weight for CHW combination statistic
-# w2 <- sqrt((n2 - n1)/n2)                         # stage 2 weight for CHW combination statistic
-# 
-# ce <- 2.96258805                            # efficacy boundary at first look
-# c2 <- 1.96859564                             # efficacy boundary at second look
-# cf <- -1
 
-cp_max <- unique(dat.in$CP.max)                                   # upper end of promising zone on cp scale
+cp_max <- unique(dat.in$CP.max)               # upper end of promising zone on cp scale
 cp_min <- unique(dat.in$CP.min) 
 
 Delta.Power.ESS.list<-list()
@@ -80,7 +52,7 @@ for(r in 1:length(cp_max)){
     search_z1_max_jt <- 4 # search range for end of ssr region on z scale in CJT method
     lookup_table_increments <- 0.01 # granularity for finding closeset z1 value in lookup table for faster implementation of CJT rule
     
-    nsteps <- 15
+    nsteps <- 20
     theta_cp_bound <- delta.tilde # theta to use for CP constraint in constrained JT design
     
     gam.min<-0.000005
@@ -122,6 +94,23 @@ for(r in 1:length(cp_max)){
       # saveRDS(gamvec, file.path(output.dir,paste0("cpmin= ", cp_bound,"_gamvec_cjt.rds")))
     }
     
+    # Independently verify achieved JT ESS (the original ESS column below
+    # is the CPZ target ESS, NOT the JT ESS computed from gamma).
+    ess_jt_actual <- vapply(seq_along(deltavec), function(i) {
+      if (!is.finite(gamvec[i])) return(NA_real_)
+      avgn_jt2(n1 = n1, n2 = n2, n2min = n2min, n2max = n2max,
+               bdry = c2, w1 = w1, w2 = w2, ce = ce, cf = cf,
+               theta = deltavec[i], sigma = sigma,
+               theta_tilde = deltavec[i], gam = gamvec[i],
+               revenue = revenue, cost = cost, objective = objective,
+               stepsize = stepsize,
+               search_z1_min_jt = search_z1_min_jt,
+               search_z1_max_jt = search_z1_max_jt,
+               search_z1_increment_jt = search_z1_increment_jt)
+    }, numeric(1))
+    cat("Maximum absolute JT minus CPZ ESS: ",
+        max(abs(ess_jt_actual - avgnvec), na.rm = TRUE), "\n")
+
     # unconditional power of CJT
     set.seed(1008953297) # CJT unconditional power uses Monte Carlo integration
     ucpjtvec <- numeric(length(deltavec))
@@ -155,7 +144,9 @@ for(r in 1:length(cp_max)){
     }
     
     Delta.Power.ESS=data.frame(Delta=deltavec, Gamma=gamvec, ESS=avgnvec,
-                               Power=ucpjtvec, CP.min=cp_min[l], CP.max=cp_max[r])
+                               Power=ucpjtvec, CP.min=cp_min[l], CP.max=cp_max[r],
+                               ESS_JT_actual=ess_jt_actual,
+                               ESS_difference=ess_jt_actual-avgnvec)
     
     jt.list[[l]]<-Delta.Power.ESS
     

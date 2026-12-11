@@ -1,3 +1,12 @@
+# Unified function library for Sections 5.4 and 5.5.
+# Uses deterministic normal-probability weighting for JT expected sample size
+# over the complete continuation interval (no preliminary PZ search required).
+# Retains the original CPZ/JT formulas and the two Pilz-derived functions
+# supplied in optimal_pz_fns_v4(match power)(10).R.
+# NOTE: Unconditional JT power continues to use Monte Carlo, as before.
+# The refined PZ boundaries in Section 5.4 are calculated in
+# Generate_JT_Plots_refined_PZ.R; this library supplies n2x_jt().
+
 # Functions used to generate results in the manuscript:
 # Hsiao S, Liu L, Mehta C, Optimal Promising Zone Designs, Biometrical Journal 2018
 
@@ -106,45 +115,36 @@ avgn_jt2 <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce, cf, theta, sigma,
                      search_z1_increment_jt, mc = 1e5,
                      revenue_bound = NULL, theta_revenue_bound = NULL,
                      lookup_table_increments = 0.01) {
+  # Deterministic expectation of the same nearest-grid JT rule formerly
+  # evaluated by Monte Carlo. The sample-size optimizer is unchanged.
   if (!is.finite(cf) || !is.finite(ce) || cf >= ce)
-    stop("avgn_jt2: finite stopping boundaries with cf < ce are required")
+    stop("avgn_jt2: finite boundaries cf < ce required")
   if (!is.finite(lookup_table_increments) || lookup_table_increments <= 0)
     stop("avgn_jt2: lookup_table_increments must be positive")
-  if (length(mc) != 1L || !is.finite(mc) || mc < 1 || mc != floor(mc))
-    stop("avgn_jt2: mc must be a positive integer")
 
-  # Include both boundaries. The grid spacing is uniform, even if the
-  # continuation interval is not an integer multiple of the requested step.
   n_intervals <- max(1L, ceiling((ce - cf) / lookup_table_increments))
   z1grid <- seq(cf, ce, length.out = n_intervals + 1L)
-  grid_step <- (ce - cf) / n_intervals
-
-  # n2x_jt uses the original JT objective and constraints unchanged.
-  # In particular, the result may be n2 at every point (no SSR region).
-  n2x_lookup_table <- n2x_jt(
+  nstar <- n2x_jt(
     n1 = n1, n2 = n2, n2min = n2min, n2max = n2max,
     z1 = z1grid, bdry = bdry, w1 = w1, w2 = w2,
     theta_tilde = theta_tilde, sigma = sigma, ce = ce, cf = cf,
-    gam = gam, revenue = revenue, cost = cost,
-    objective = objective, stepsize = stepsize,
-    revenue_bound = revenue_bound,
+    gam = gam, revenue = revenue, cost = cost, objective = objective,
+    stepsize = stepsize, revenue_bound = revenue_bound,
     theta_revenue_bound = theta_revenue_bound
   )
-  if (length(n2x_lookup_table) != length(z1grid) ||
-      any(!is.finite(n2x_lookup_table)))
-    stop("avgn_jt2: JT lookup table contains missing or non-finite values")
+  if (length(nstar) != length(z1grid) || any(!is.finite(nstar)))
+    stop("avgn_jt2: invalid JT lookup table")
 
   Ez1 <- expected_z1(theta = theta, sigma = sigma, n1 = n1)
-  sampled_z1 <- rnorm(mc, mean = Ez1, sd = 1)
-  result <- rep(n1, mc)  # early stopping for efficacy or futility
-  continuing <- sampled_z1 >= cf & sampled_z1 <= ce
-  if (any(continuing)) {
-    idx <- closest_z1(sampled_z1[continuing], z1grid, grid_step)
-    result[continuing] <- n2x_lookup_table[idx]
-  }
-  mean(result)
+  # A lookup point represents Z1 values halfway to its adjacent points.
+  # Clip the endpoint cells at the continuation boundaries cf and ce.
+  mid <- (head(z1grid, -1L) + tail(z1grid, -1L)) / 2
+  breaks <- c(cf, mid, ce)
+  weights <- diff(pnorm(breaks, mean = Ez1, sd = 1))
+  p_stop <- pnorm(cf, mean = Ez1, sd = 1) +
+            pnorm(ce, mean = Ez1, sd = 1, lower.tail = FALSE)
+  n1 * p_stop + sum(nstar * weights)
 }
-
 
 # Expected sample size of CPZ design using sloped SSR rule
 avgn_ssrslope <- function(n1, n2, n2min, n2max, bdry, w1, w2, ce, cf,
@@ -718,5 +718,74 @@ find_gam_match_pow<- function(target.pow, gam_min, gam_max, nsteps,
   mean(c(gam_min, gam_max))
 }
 
+##############################################################
+### Borrowed from "Optimization_functions_PilzDesigns.r" #####
 
+### n2(z1) for with efficacy and user specified futility boundaries 
+get.n2star.stop<-function(z1, lambda, delta.target, delta0, delta.true,
+                          sigma, c2, ce, cf, n1, n2, k) 
+{
+  
+  n2max <- n2*k
+  delta_st <- (delta.target-delta0)/(2*sigma)
+  
+  fn2_star.incr<-function(n2star.incr)
+  {
+    2*log(sqrt(8*pi)/lambda)-2*log(delta_st)+log(n2star.incr)+
+      ((sqrt(n2)*c2-sqrt(n1)*z1)/sqrt(n2-n1)-sqrt(n2star.incr)*delta_st)^2
+  }
+  
+  
+  if(cf < z1 & z1 <ce){
+    
+    n2star.incr<-tryCatch(
+      {
+        uniroot(fn2_star.incr,c(0.001,10000), tol=0.0001)$root
+      },
+      
+      error=function(e) {
+        e
+        
+        n2-n1                    ## we set the value of incremental sample size to n2 
+        ## if root of the equation doesn't exist    
+      },
+      warning=function(w)
+      {
+        w
+        NA
+      }
+    )
+    
+    n2star <- n1+ n2star.incr
+    n2star.final<- ifelse(n2star< n2, n2 , ifelse(n2star>n2max, n2max, n2star)) 
+    #nstar.final<-  ifelse(nstar>nmax, nmax, nstar)
+    
+    n2star.incr.final<-n2star.final-n1
+    
+    CondProb<-Cond_Prob(n1=n1, n2=n2, c2=c2, z=z1, n2_z1=n2star.final,
+                        delta.true=delta.true, delta0=delta0, sigma=sigma)
+    
+    
+    n2.ret.df<-data.frame(delta.target,delta.true,lambda,z1, n2star.incr, n2star.incr.final, n2star,
+                          n2star.final, CondProb)
+    
+    return(n2.ret.df)
+  }else
+  {
+    n2star.incr.final<-n2star.incr<-0
+    n2star.final<-n2star<-n1+n2star.incr
+    CondProb<-ifelse(z1<=cf,0,1)
+    
+    n2.ret.df<-data.frame(delta.target,delta.true,lambda,z1, n2star.incr, n2star.incr.final, n2star,
+                          n2star.final, CondProb)
+    return(n2.ret.df)
+  }
+}
 
+## probability in the continuation region
+
+Cond_Prob<-function(n1, n2, c2, z, n2_z1, delta.true, delta0, sigma){
+  del_st<-(delta.true-delta0)/(2*sigma)
+  cont.prob<-1-pnorm((sqrt(n2)*c2-sqrt(n1)*z)/sqrt(n2-n1)-sqrt(n2_z1 - n1)*del_st)
+  return(cont.prob)
+}
